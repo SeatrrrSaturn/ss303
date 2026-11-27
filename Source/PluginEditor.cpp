@@ -21,6 +21,15 @@ Ss303AudioProcessorEditor::Ss303AudioProcessorEditor (Ss303AudioProcessor& p)
     setLookAndFeel (&lookAndFeel);
     setSize (W, H);
 
+    {
+        juce::MemoryBlock pngData;
+        juce::MemoryOutputStream mos (pngData, false);
+        juce::Base64::convertFromBase64 (mos, juce::String::fromUTF8 (ssgui::pngBase64));
+        mos.flush();
+        if (pngData.getSize() > 0)
+            artwork = juce::ImageFileFormat::loadFrom (pngData.getData(), pngData.getSize());
+    }
+
     knobSpecs = {
         { "pitch",     "PITCH",      297,  86, 68, false, 30, 14, 247, 100 },
         { "cutoff",    "CUTOFF",     394,  86, 68, true,  30, 14, 344, 100 },
@@ -125,6 +134,9 @@ Ss303AudioProcessorEditor::Ss303AudioProcessorEditor (Ss303AudioProcessor& p)
         addAndMakeVisible (k);
     }
 
+    for (auto* c : getChildren())
+        c->setAlpha (0.0f);
+
     startTimerHz (30);
     setSize (W, H);
     resized();
@@ -193,6 +205,12 @@ void Ss303AudioProcessorEditor::drawMetalPanel (juce::Graphics& g, juce::Rectang
 //==============================================================================
 void Ss303AudioProcessorEditor::paint (juce::Graphics& g)
 {
+    if (artwork.isValid())
+    {
+        g.drawImageAt (artwork, 0, 0, false);
+        return;
+    }
+
     g.fillAll (juce::Colour (0xfffbfaf7));
 
     drawMetalPanel (g, { 4, 8, 1032, 137 },

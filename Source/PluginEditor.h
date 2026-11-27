@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 #include "Ss303LookAndFeel.h"
 #include "Ss303Components.h"
+#include "GuiImage.h"
 
 class Ss303AudioProcessorEditor : public juce::AudioProcessorEditor,
                                   private juce::Timer
@@ -50,6 +51,7 @@ private:
 
     std::vector<KnobSpec> knobSpecs;
     int lastStep = -1;
+    juce::Image artwork;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Ss303AudioProcessorEditor)
 };
