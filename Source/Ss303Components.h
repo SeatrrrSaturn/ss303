@@ -75,7 +75,58 @@ public:
 };
 
 //==============================================================================
-/** Grey strip switch (SLIDE / ACCENT / VIBRATO lanes). */
+/** 13 steps x 13 semitones (C1..C2): one cell per step pitch, plus accent lane. */
+class StepGrid : public juce::Component
+{
+public:
+    static constexpr int steps   = 13;
+    static constexpr int notes   = 13;   // C1 .. C2
+
+    StepGrid() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+
+    // data access, wired to the processor by the editor
+    std::function<bool (int)> isStepActive;
+    std::function<bool (int)> isStepAccent;
+    std::function<int  (int)> pitchOf;
+
+    // edits
+    std::function<void (int, int)> onSetPitch;   // step, midi note
+    std::function<void (int)>      onToggleActive;
+    std::function<void (int)>      onToggleAccent;
+    std::function<void (int)>      onAudition;
+
+    int currentStep = -1;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+
+private:
+    juce::Rectangle<int> cellRect (int step, int note) const;
+    int stepAt (juce::Point<int>) const;
+    int noteAt (juce::Point<int>) const;
+
+    const int headerH = 18, rowH = 13, accentH = 20, labelW = 24, colW = 26, colGap = 4;
+};
+
+//==============================================================================
+/** Horizontal segmented switch (OCTAVE 0 / +1, LFO destination). */
+class SegSwitch : public juce::Component
+{
+public:
+    SegSwitch() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    juce::StringArray labels;
+    std::function<int()> getter;
+    std::function<void (int)> setter;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+
+private:
+    int segAt (int x) const;
+};
+
+//==============================================================================
 class StripToggle : public juce::Component
 {
 public:

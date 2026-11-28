@@ -282,3 +282,241 @@ void MiniRotary::mouseDown (const juce::MouseEvent&)
     if (setter) setter (on);
     repaint();
 }
+
+//==============================================================================
+namespace
+{
+    juce::String noteName (int midi)
+    {
+        static const char* names[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        return juce::String (names[midi % 12]) + juce::String (midi / 12 - 1);
+    }
+
+    bool isBlackKey (int midi)
+    {
+        const int pc = midi % 12;
+        return pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
+    }
+}
+
+juce::Rectangle<int> StepGrid::cellRect (int step, int note) const
+{
+    const int row = (35 - note) ;               // note 36 -> row 0
+    return { labelW + step * (colW + colGap),
+             headerH + row * rowH,
+             colW, rowH };
+}
+
+int StepGrid::stepAt (juce::Point<int> p) const
+{
+    const int x = p.x - labelW;
+    if (x < 0) return -1;
+    const int s = x / (colW + colGap);
+    if (s < 0 || s >= steps) return -1;
+    if (x % (colW + colGap) >= colW) return -1;
+    return s;
+}
+
+int StepGrid::noteAt (juce::Point<int> p) const
+{
+    const int y = p.y - headerH;
+    if (y < 0) return -1;
+    const int r = y / rowH;
+    if (r < 0 || r >= notes) return -1;
+    return 36 - r;
+}
+
+void StepGrid::paint (juce::Graphics& g)
+{
+    const int gridW = labelW + steps * (colW + colGap) - colGap;
+    const int gridH = headerH + notes * rowH;
+
+    // recessed bed
+    g.setColour (juce::Colour (0xff101112));
+    g.fillRoundedRectangle (0.0f, 0.0f, (float) gridW, (float) gridH, 3.0f);
+
+    // row striping: naturals lighter, black keys deeper
+    for (int r = 0; r < notes; ++r)
+    {
+        const int note = 36 - r;
+        const juce::Rectangle<int> rowR (labelW, headerH + r * rowH, steps * (colW + colGap) - colGap, rowH);
+        g.setColour (isBlackKey (note) ? juce::Colour (0xff0b0c0d) : juce::Colour (0xff151618));
+        g.fillRect (rowR);
+
+        if (r > 0)
+        {
+            g.setColour (juce::Colour (0xff202225));
+            g.drawHorizontalLine (rowR.getY(), (float) rowR.getX(), (float) rowR.getRight());
+        }
+
+        // note label
+        g.setColour (isBlackKey (note) ? juce::Colour (0xff5f646a) : juce::Colour (0xff8e949a));
+        g.setFont (juce::Font (juce::FontOptions (7.4f)));
+        g.drawText (noteName (note), 0, rowR.getY(), labelW - 4, rowH,
+                    juce::Justification::centredRight);
+    }
+
+    for (int s = 0; s < steps; ++s)
+    {
+        const int x = labelW + s * (colW + colGap);
+
+        // current step wash
+        if (s == currentStep)
+        {
+            g.setColour (ss::mint.withAlpha (0.10f));
+            g.fillRect (x, 2, colW, gridH - 4);
+        }
+
+        // header: led + step number
+        const bool on = isStepActive ? isStepActive (s) : false;
+        ss::drawLed (g, { (float) x + 6.5f, 9.0f }, 3.0f, on, ss::ledRed);
+
+        g.setColour (s == currentStep ? ss::mint : juce::Colour (0xff71777d));
+        g.setFont (juce::Font (juce::FontOptions (7.6f)));
+        g.drawText (juce::String (s + 1).paddedLeft ('0', 2), x + 13, 2, colW - 13, 14,
+                    juce::Justification::centredLeft);
+
+        if (on)
+        {
+            const int note = pitchOf ? pitchOf (s) : 24;
+            auto cell = cellRect (s, note).reduced (1, 1).toFloat();
+
+            juce::ColourGradient key (juce::Colour (0xffe2e0da), cell.getX(), cell.getY(),
+                                      juce::Colour (0xff8d8b86), cell.getX(), cell.getBottom(), false);
+            g.setGradientFill (key);
+            g.fillRoundedRectangle (cell, 1.5f);
+
+            g.setColour (juce::Colour (0xffffffff).withAlpha (0.55f));
+            g.drawLine (cell.getX() + 1.0f, cell.getY() + 1.0f, cell.getRight() - 1.0f, cell.getY() + 1.0f, 1.0f);
+
+            g.setColour (isStepAccent && isStepAccent (s) ? juce::Colour (0xffe8a13c)
+                                                          : juce::Colour (0xff2a2621));
+            g.drawRoundedRectangle (cell.reduced (0.5f), 1.5f, isStepAccent && isStepAccent (s) ? 1.6f : 1.0f);
+        }
+        else
+        {
+            // an unarmed step still carries its stored pitch as a dim tick
+            const int note = pitchOf ? pitchOf (s) : 24;
+            auto cell = cellRect (s, note);
+            g.setColour (juce::Colour (0xff4a4f55));
+            g.fillRect (cell.getX() + 3, cell.getCentreY() - 1, colW - 6, 2);
+        }
+    }
+
+    // accent lane
+    const int laneY = headerH + notes * rowH + 3;
+    g.setColour (juce::Colour (0xff0e0f10));
+    g.fillRect (labelW, laneY, steps * (colW + colGap) - colGap, 13);
+    g.setColour (juce::Colour (0xff757b81));
+    g.setFont (juce::Font (juce::FontOptions (7.0f)));
+    g.drawText ("ACC", 0, laneY, labelW - 4, 13, juce::Justification::centredRight);
+
+    for (int s = 0; s < steps; ++s)
+    {
+        const int x = labelW + s * (colW + colGap);
+        const bool a = isStepAccent ? isStepAccent (s) : false;
+        auto r = juce::Rectangle<float> ((float) x + 8.0f, (float) laneY + 3.0f, (float) colW - 16.0f, 7.0f);
+        g.setColour (a ? juce::Colour (0xffe8a13c) : juce::Colour (0xff23262a));
+        g.fillRoundedRectangle (r, 1.5f);
+        g.setColour (juce::Colour (0xff000000).withAlpha (0.6f));
+        g.drawRoundedRectangle (r, 1.5f, 0.8f);
+    }
+
+    // outer frame
+    g.setColour (juce::Colour (0xff2b2e32));
+    g.drawRoundedRectangle (0.5f, 0.5f, (float) gridW - 1.0f, (float) (laneY + 13) - 0.5f, 3.0f, 1.0f);
+}
+
+void StepGrid::mouseDown (const juce::MouseEvent& e)
+{
+    const auto p = e.getPosition();
+    const int s = stepAt (p);
+    if (s < 0) return;
+
+    const int laneY = headerH + notes * rowH + 3;
+    if (p.y >= laneY && p.y < laneY + 13)
+    {
+        if (onToggleAccent) onToggleAccent (s);
+        repaint();
+        return;
+    }
+
+    if (p.y < headerH)
+    {
+        if (onToggleActive) onToggleActive (s);
+        repaint();
+        return;
+    }
+
+    const int note = noteAt (p);
+    if (note >= 0 && onSetPitch) onSetPitch (s, note);
+    repaint();
+}
+
+void StepGrid::mouseDrag (const juce::MouseEvent& e)
+{
+    const auto p = e.getPosition();
+    const int s = stepAt (p);
+    const int note = noteAt (p);
+    if (s < 0 || note < 0) return;
+    if (onSetPitch) onSetPitch (s, note);
+    repaint();
+}
+
+
+//==============================================================================
+int SegSwitch::segAt (int x) const
+{
+    const int n = juce::jmax (1, labels.size());
+    const int w = getWidth() / n;
+    int i = x / juce::jmax (1, w);
+    return juce::jlimit (0, n - 1, i);
+}
+
+void SegSwitch::paint (juce::Graphics& g)
+{
+    const int n = labels.size();
+    if (n == 0) return;
+
+    auto b = getLocalBounds().toFloat();
+    g.setColour (juce::Colour (0xff0e1011));
+    g.fillRoundedRectangle (b, 3.0f);
+
+    const float w = b.getWidth() / (float) n;
+    const int sel = getter ? getter() : 0;
+
+    for (int i = 0; i < n; ++i)
+    {
+        auto seg = b.withWidth (w).withX (b.getX() + w * (float) i).reduced (1.5f, 1.5f);
+
+        if (i == sel)
+        {
+            juce::ColourGradient lit (juce::Colour (0xffdedcd7), seg.getX(), seg.getY(),
+                                      juce::Colour (0xffa7a49f), seg.getX(), seg.getBottom(), false);
+            g.setGradientFill (lit);
+            g.fillRoundedRectangle (seg, 2.0f);
+            g.setColour (juce::Colour (0xff2a2621));
+            g.drawRoundedRectangle (seg.reduced (0.5f), 2.0f, 1.0f);
+        }
+
+        g.setColour (i == sel ? juce::Colour (0xff16130f) : juce::Colour (0xff82878d));
+        g.setFont (juce::Font (juce::FontOptions (i == sel ? 8.6f : 8.4f).withStyle (i == sel ? "Bold" : "")));
+        g.drawText (labels[i], seg.toNearestInt(), juce::Justification::centred);
+
+        if (i > 0)
+        {
+            g.setColour (juce::Colour (0xff202326));
+            g.drawVerticalLine ((int) (b.getX() + w * (float) i), b.getY() + 3.0f, b.getBottom() - 3.0f);
+        }
+    }
+
+    g.setColour (juce::Colour (0xff2b2e32));
+    g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
+}
+
+void SegSwitch::mouseDown (const juce::MouseEvent& e)
+{
+    if (setter) setter (segAt (e.x));
+    repaint();
+}
+

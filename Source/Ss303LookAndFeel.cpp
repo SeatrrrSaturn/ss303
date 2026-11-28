@@ -8,7 +8,7 @@ Ss303LookAndFeel::Ss303LookAndFeel()
 }
 
 void Ss303LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
-                                         float pos, float startAngle, float endAngle, juce::Slider&)
+                                         float pos, float startAngle, float endAngle, juce::Slider& slider)
 {
     using namespace juce;
 
@@ -53,7 +53,8 @@ void Ss303LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
         g.drawEllipse (c.x - rOuter * 0.83f, c.y - rOuter * 0.83f, rOuter * 1.66f, rOuter * 1.66f, 1.2f);
     }
 
-    // ---- cyan value arc riding on the collar --------------------------------
+    // ---- cyan value arc riding on the collar (accent knobs only) ------------
+    if (slider.getComponentID() == "cyan")
     {
         const float arcR = radius * 0.775f;
         if (std::abs (valueAngle - startAngle) > 0.02f)
