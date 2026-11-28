@@ -166,7 +166,7 @@ void Ss303AudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (cLabel);
     g.setFont (juce::Font (juce::FontOptions (9.0f)));
-    g.drawText ("SEATER SATURN", 30, 46, 150, 14, juce::Justification::centredLeft);
+    g.drawText ("Seater Saturn", 30, 46, 150, 14, juce::Justification::centredLeft);
 
     g.setColour (cRule);
     g.drawHorizontalLine (70, 30.0f, (float) W - 30.0f);
