@@ -7,12 +7,16 @@ built with JUCE 8 and packaged with an NSIS installer.
 
 ## Features
 
-- Saw / square oscillator, 3-wave sub oscillator, octave switch
-- 303 flavour resonant low-pass filter with env-mod, decay and accent
-- Vibrato (speed / amount), germanium-style distortion with dry / wet
-- 15-key pattern lane: click a key to arm the step, the LED above it lights up
-- Sequencer with slide / accent / vibrato lanes, hold, SEQ / ARP / EXT switches
-- Fully redrawn custom GUI (no stock widgets)
+- Saw / square oscillator, 3-wave sub oscillator, octave switch (0 / +1)
+- 4-pole diode ladder solved as a real MNA circuit: exponential junctions at a
+  standing bias current, trapezoidal capacitor companions, cached Jacobian LU
+  with Newton only while a junction conducts
+- Resonance / env-mod / decay / accent taken from the ladder bias and the
+  inverting feedback stage, distortion with dry / wet
+- 13-step sequencer over C1..C2: every step carries its own pitch, accent and
+  slide; tempo, hold, SEQ / ACC / SLIDE switches
+- LFO with rate and depth, routed to pitch, cutoff or volume
+- Fully drawn custom GUI, no stock widgets, no bitmap face
 
 ## Install
 
@@ -52,3 +56,4 @@ tools/             pixel-measurement helpers used while matching the reference U
 ## License
 
 MIT - Seater Saturn
+
