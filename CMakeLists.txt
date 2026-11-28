@@ -42,6 +42,7 @@ target_sources(ss303 PRIVATE
     Source/PluginEditor.cpp
     Source/Ss303LookAndFeel.cpp
     Source/Ss303Components.cpp
+    Source/Circuit303.cpp
 )
 
 target_compile_definitions(ss303 PUBLIC
@@ -61,3 +62,4 @@ target_link_libraries(ss303 PRIVATE
 PUBLIC
     juce::juce_recommended_config_flags
 )
+
