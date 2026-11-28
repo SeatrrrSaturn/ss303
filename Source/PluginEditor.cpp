@@ -73,6 +73,11 @@ Ss303AudioProcessorEditor::Ss303AudioProcessorEditor (Ss303AudioProcessor& p)
         processor.setStepActive (s, true);
         auditionStep (s);
     };
+    stepGrid->onDragPitch = [this] (int s, int note)
+    {
+        processor.setStepPitch (s, note);
+        processor.setStepActive (s, true);
+    };
     stepGrid->onToggleActive = [this] (int s)
     {
         processor.setStepActive (s, ! processor.isStepActive (s));

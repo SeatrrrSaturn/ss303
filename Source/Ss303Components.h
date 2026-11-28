@@ -90,7 +90,8 @@ public:
     std::function<int  (int)> pitchOf;
 
     // edits
-    std::function<void (int, int)> onSetPitch;   // step, midi note
+    std::function<void (int, int)> onSetPitch;   // click: pitch + arm / disarm
+    std::function<void (int, int)> onDragPitch;  // drag: pitch only, keeps the step armed
     std::function<void (int)>      onToggleActive;
     std::function<void (int)>      onToggleAccent;
     std::function<void (int)>      onAudition;
@@ -100,12 +101,14 @@ public:
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
 
 private:
     juce::Rectangle<int> cellRect (int step, int note) const;
     int stepAt (juce::Point<int>) const;
     int noteAt (juce::Point<int>) const;
 
+    int dragStep = -1;
     const int headerH = 18, rowH = 13, accentH = 20, labelW = 24, colW = 26, colGap = 4;
 };
 
@@ -155,3 +158,4 @@ public:
 private:
     bool on = false;
 };
+

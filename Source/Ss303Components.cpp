@@ -301,7 +301,7 @@ namespace
 
 juce::Rectangle<int> StepGrid::cellRect (int step, int note) const
 {
-    const int row = (35 - note) ;               // note 36 -> row 0
+    const int row = 36 - note;                  // note 36 (C2) -> row 0
     return { labelW + step * (colW + colGap),
              headerH + row * rowH,
              colW, rowH };
@@ -429,6 +429,7 @@ void StepGrid::paint (juce::Graphics& g)
 
 void StepGrid::mouseDown (const juce::MouseEvent& e)
 {
+    dragStep = -1;
     const auto p = e.getPosition();
     const int s = stepAt (p);
     if (s < 0) return;
@@ -449,17 +450,27 @@ void StepGrid::mouseDown (const juce::MouseEvent& e)
     }
 
     const int note = noteAt (p);
-    if (note >= 0 && onSetPitch) onSetPitch (s, note);
+    if (note >= 0)
+    {
+        dragStep = s;
+        if (onSetPitch) onSetPitch (s, note);
+    }
     repaint();
+}
+
+void StepGrid::mouseUp (const juce::MouseEvent&)
+{
+    dragStep = -1;
 }
 
 void StepGrid::mouseDrag (const juce::MouseEvent& e)
 {
-    const auto p = e.getPosition();
-    const int s = stepAt (p);
-    const int note = noteAt (p);
-    if (s < 0 || note < 0) return;
-    if (onSetPitch) onSetPitch (s, note);
+    // vertical drag only re-pitches the step that was pressed, so a shaky hand
+    // can never write notes into its neighbours or toggle the step off
+    if (dragStep < 0) return;
+    const int note = noteAt (e.getPosition());
+    if (note < 0) return;
+    if (onDragPitch) onDragPitch (dragStep, note);
     repaint();
 }
 
@@ -519,4 +530,5 @@ void SegSwitch::mouseDown (const juce::MouseEvent& e)
     if (setter) setter (segAt (e.x));
     repaint();
 }
+
 
