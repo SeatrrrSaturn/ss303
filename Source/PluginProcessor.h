@@ -75,6 +75,7 @@ private:
     double sr = 44100.0;
     float phase = 0.0f, subPhase = 0.0f, vibPhase = 0.0f;
     float env = 0.0f, ampEnv = 0.0f;
+    bool  ampAttackPhase = false;
     float glideFreq = 200.0f, targetFreq = 200.0f;
     bool gate = false;
     bool stepAccentOn = false;

@@ -9,6 +9,9 @@ namespace
     constexpr const char* resonanceId = "resonance";
     constexpr const char* envmodId    = "envmod";
     constexpr const char* decayId     = "decay";
+    constexpr const char* attackId    = "attack";
+    constexpr const char* sustainId   = "sustain";
+    constexpr const char* releaseId   = "release";
     constexpr const char* accentId    = "accent";
     constexpr const char* octaveId    = "octave";
     constexpr const char* subwaveId   = "subwave";
@@ -65,6 +68,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout Ss303AudioProcessor::createL
                  juce::NormalisableRange<float> (0.0f, 1.0f), 0.55f));
     layout.add (std::make_unique<juce::AudioParameterFloat> (decayId, "DECAY",
                  juce::NormalisableRange<float> (0.0f, 1.0f), 0.45f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (attackId, "ATTACK",
+                 juce::NormalisableRange<float> (0.0f, 1.0f), 0.05f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (sustainId, "SUSTAIN",
+                 juce::NormalisableRange<float> (0.0f, 1.0f), 0.22f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (releaseId, "RELEASE",
+                 juce::NormalisableRange<float> (0.0f, 1.0f), 0.16f));
     layout.add (std::make_unique<juce::AudioParameterFloat> (accentId, "ACCENT",
                  juce::NormalisableRange<float> (0.0f, 1.0f), 0.55f));
     layout.add (std::make_unique<juce::AudioParameterChoice> (octaveId, "OCTAVE",
@@ -119,6 +128,7 @@ void Ss303AudioProcessor::prepareToPlay (double newSampleRate, int)
     sr = newSampleRate;
     phase = subPhase = vibPhase = 0.0f;
     env = ampEnv = 0.0f;
+    ampAttackPhase = false;
     gate = false;
     stepAccentOn = false;
     stepCounter = 0;
@@ -204,6 +214,9 @@ void Ss303AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     const float resonance   = getParamValue (resonanceId);
     const float envMod      = getParamValue (envmodId);
     const float decay       = getParamValue (decayId);
+    const float attack      = getParamValue (attackId);
+    const float sustain     = getParamValue (sustainId);
+    const float release     = getParamValue (releaseId);
     const float accentAmt   = getParamValue (accentId);
     const float pitch       = getParamValue (pitchId);
     const float subVol      = getParamValue (subvolId);
@@ -227,9 +240,13 @@ void Ss303AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     auto* outL = buffer.getWritePointer (0);
     auto* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;
 
-    const float envDecay = std::exp (-1.0f / (float) (sr * (0.03 + decay * 0.45)));
-    const float ampDecay = std::exp (-1.0f / (float) (sr * (0.02 + decay * 0.16)));
-    const float relDecay = std::exp (-1.0f / (float) (sr * 0.006));   // hard stop, click free
+    const float envDecay = std::exp (-1.0f / (float) (sr * (0.03 + decay * 0.45)));   // filter env
+    const float ampDecay = std::exp (-1.0f / (float) (sr * (0.02 + decay * 0.30)));   // amp decay to sustain
+    const float relDecay = std::exp (-1.0f / (float) (sr * 0.006));                   // hard stop, click free
+    const float ampAtkInc = 1.0f / juce::jmax (1.0f, (float) sr * (0.002f + attack * attack * 0.32f));
+    const float susLvl = juce::jlimit (0.0f, 1.0f, sustain);
+    const float relLvl = std::exp (-1.0f / (float) (sr * (0.012 + release * release * 0.45)));
+    if (ampAtkInc >= 1.0f) ampEnv = juce::jmax (ampEnv, 1.0f);
     const float baseHz   = 30.0f * std::pow (60.0f, cutoff);
 
     for (int i = 0; i < numSamples; ++i)
@@ -280,8 +297,7 @@ void Ss303AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
         if (allOffRequest.exchange (false))
         {
             gate = false;
-            ampEnv = 0.0f;
-            env = 0.0f;
+            fadingOut = true;               // 6 ms fade, no click, no tail
             stepAccentOn = false;
         }
 
@@ -295,7 +311,8 @@ void Ss303AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
                 subPhase = 0.0f;
             }
             env = 1.0f;
-            ampEnv = 1.0f;
+            ampAttackPhase = ampAtkInc < 0.995f;
+            ampEnv = ampAttackPhase ? 0.0f : 1.0f;
             gate = true;
             fadingOut = false;
             stepAccentOn = triggerAccent.load();
@@ -311,9 +328,24 @@ void Ss303AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
             if (gateSamplesLeft == 0) gate = holdOn;
         }
 
-        env    *= envDecay;
-        ampEnv *= fadingOut ? relDecay : ampDecay;
-        if (ampEnv < 1.0e-4f) ampEnv = 0.0f;
+        env *= envDecay;
+
+        if (fadingOut)
+            ampEnv *= relDecay;                       // hard stop / rest: fast fade
+        else if (gate)
+        {
+            if (ampAttackPhase)                       // ATTACK: linear rise to 1
+            {
+                ampEnv += ampAtkInc;
+                if (ampEnv >= 1.0f) { ampEnv = 1.0f; ampAttackPhase = false; }
+            }
+            else                                      // DECAY: fall towards SUSTAIN
+                ampEnv = susLvl + (ampEnv - susLvl) * ampDecay;
+        }
+        else
+            ampEnv *= relLvl;                         // RELEASE
+
+        if (ampEnv < 1.0e-4f) { ampEnv = 0.0f; ampAttackPhase = false; }
 
         const float glideCoeff = stepSlideOn ? 0.00045f : 0.02f;
         glideFreq += (targetFreq - glideFreq) * glideCoeff;

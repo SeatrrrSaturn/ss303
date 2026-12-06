@@ -109,7 +109,7 @@ private:
     int noteAt (juce::Point<int>) const;
 
     int dragStep = -1;
-    const int headerH = 18, rowH = 13, accentH = 20, labelW = 24, colW = 26, colGap = 4;
+    const int headerH = 16, rowH = 13, accentH = 20, labelW = 24, colW = 26, colGap = 4;
 };
 
 //==============================================================================

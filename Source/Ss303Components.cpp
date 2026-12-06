@@ -404,7 +404,7 @@ void StepGrid::paint (juce::Graphics& g)
     }
 
     // accent lane
-    const int laneY = headerH + notes * rowH + 3;
+    const int laneY = headerH + notes * rowH + 2;
     g.setColour (juce::Colour (0xff0e0f10));
     g.fillRect (labelW, laneY, steps * (colW + colGap) - colGap, 13);
     g.setColour (juce::Colour (0xff757b81));
@@ -434,7 +434,7 @@ void StepGrid::mouseDown (const juce::MouseEvent& e)
     const int s = stepAt (p);
     if (s < 0) return;
 
-    const int laneY = headerH + notes * rowH + 3;
+    const int laneY = headerH + notes * rowH + 2;
     if (p.y >= laneY && p.y < laneY + 13)
     {
         if (onToggleAccent) onToggleAccent (s);

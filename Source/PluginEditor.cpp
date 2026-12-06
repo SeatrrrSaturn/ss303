@@ -30,9 +30,12 @@ Ss303AudioProcessorEditor::Ss303AudioProcessorEditor (Ss303AudioProcessor& p)
         { "cutoff",    "CUTOFF",   148, 152, 104, true  },
         { "resonance", "RESONANCE",300, 152,  84, true  },
         { "decay",     "DECAY",    436, 152,  70, true  },
-        { "envmod",    "ENV MOD",  140, 258,  54, false },
-        { "accent",    "ACCENT",   246, 258,  54, false },
-        { "pitch",     "PITCH",    352, 258,  54, false },
+        { "envmod",    "ENV MOD",   68, 258,  50, false },
+        { "accent",    "ACCENT",   140, 258,  50, false },
+        { "pitch",     "PITCH",    212, 258,  50, false },
+        { "attack",    "ATTACK",   284, 258,  50, false },
+        { "sustain",   "SUSTAIN",  356, 258,  50, false },
+        { "release",   "RELEASE",  428, 258,  50, false },
 
         { "subvolume", "SUB VOL",  610, 168,  52, false },
         { "drive",     "DRIVE",    716, 168,  52, true  },
@@ -207,6 +210,16 @@ void Ss303AudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (cLabel);
     g.setFont (juce::Font (juce::FontOptions (8.6f)));
+    g.setColour (cLabel);
+    g.setFont (juce::Font (juce::FontOptions (8.2f)));
+    g.drawText ("MODULATION", 30, 228, 200, 12, juce::Justification::centredLeft);
+    g.setColour (cLabel.withAlpha (0.85f));
+    g.drawText ("AMP ENVELOPE", 254, 228, 220, 12, juce::Justification::centredLeft);
+    g.setColour (cRule);
+    g.drawVerticalLine (244, 232.0f, 292.0f);
+
+    g.setColour (cLabel);
+    g.setFont (juce::Font (juce::FontOptions (8.6f)));
     g.drawText ("WAVE", 500, 100, 90, 12, juce::Justification::centredLeft);
     g.drawText ("OCTAVE", 500, 230, 88, 12, juce::Justification::centred);
     g.drawText ("LFO DEST", 768, 230, 100, 12, juce::Justification::centred);
@@ -217,11 +230,11 @@ void Ss303AudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (cBright);
     g.setFont (juce::Font (juce::FontOptions (10.0f)));
-    g.drawText ("SEQUENCER", 30, 332, 130, 14, juce::Justification::centredLeft);
+    g.drawText ("SEQUENCER", 30, 328, 130, 14, juce::Justification::centredLeft);
 
     g.setColour (cLabel);
     g.setFont (juce::Font (juce::FontOptions (8.6f)));
-    g.drawText ("13 STEPS  /  C1 - C2", 122, 332, 220, 14, juce::Justification::centredLeft);
+    g.drawText ("13 STEPS  /  C1 - C2", 122, 328, 220, 14, juce::Justification::centredLeft);
 
     // toggle lane labels
     g.setColour (cLabel);
@@ -288,7 +301,7 @@ void Ss303AudioProcessorEditor::resized()
     if (destSw != nullptr)   destSw->setBounds (768, 244, 100, 26);
 
     if (stepGrid != nullptr)
-        stepGrid->setBounds (30, 348, 410, 194);
+        stepGrid->setBounds (30, 344, 410, 202);
 
     const int ty = 380;
     if (seqT != nullptr)   seqT->setBounds (622, ty, 46, 48);
